@@ -10,6 +10,10 @@ The Rust crate exposes the gateway primitives and an optional `sandbox-ffi` feat
 
 The `aegis-gatewayd` binary provides a bounded newline-delimited JSON-RPC transport on `127.0.0.1:8765` by default. Set `AEGIS_BIND` to change the address. Set `AEGIS_ADMIN_TOKEN` to enable the authenticated `/tmp/aegis-red-button.sock` control channel; send `TOKEN RED_BUTTON` to latch the emergency stop. The daemon starts with zero enabled tools so a controller must pin manifests before serving calls.
 
+Deployment controllers should use `config::SignedBundle`: it verifies an Ed25519 signature over a recursively canonicalized payload, checks the release key ID against a trusted keyring, rejects unsupported versions/algorithms, and constructs the gateway only after successful verification. A payload contains `version`, `egress_domains`, and explicit tool records with `manifest`, `argument_schema`, and `mutating` fields. Keep private signing keys outside the repository and rotate trusted release keys through an audited deployment mechanism.
+
+`aegis-gatewayd` loads a bundle at startup when `AEGIS_BUNDLE=/path/to/bundle.json` and `AEGIS_TRUSTED_PUBLIC_KEY=<base64-ed25519-key>` are set. Any malformed, unsigned, tampered, or empty-manifest bundle aborts startup.
+
 ## Red Button
 
 `RedButton` latches on syscall violation, canary leak, manifest mismatch, or manual intervention. The deployment controller should connect SIGUSR2, `/tmp/aegis-red-button.sock`, and an authenticated admin endpoint to the same trigger, then revoke tokens/drop sockets, invoke the C++ controller, seal the history, and discard the overlay. The library intentionally does not expose an unauthenticated network admin listener.
