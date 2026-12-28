@@ -14,6 +14,8 @@ Deployment controllers should use `config::SignedBundle`: it verifies an Ed25519
 
 `aegis-gatewayd` loads a bundle at startup when `AEGIS_BUNDLE=/path/to/bundle.json` and `AEGIS_TRUSTED_PUBLIC_KEY=<base64-ed25519-key>` are set. Any malformed, unsigned, tampered, or empty-manifest bundle aborts startup.
 
+Release workflow: `cargo run --bin aegis-bundle -- keygen release.key release.pub`, `keyring-add keyring.json release-2026 release.pub`, `sign payload.json release.key release-2026 bundle.json`, then `verify bundle.json keyring.json`. Rotate with a new key ID and `keyring-revoke` only after all deployments have consumed the replacement key.
+
 ## Red Button
 
 `RedButton` latches on syscall violation, canary leak, manifest mismatch, or manual intervention. The deployment controller should connect SIGUSR2, `/tmp/aegis-red-button.sock`, and an authenticated admin endpoint to the same trigger, then revoke tokens/drop sockets, invoke the C++ controller, seal the history, and discard the overlay. The library intentionally does not expose an unauthenticated network admin listener.

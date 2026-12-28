@@ -3,7 +3,7 @@
 //! produce a usable gateway.
 use crate::{egress::EgressPolicy, firewall::ManifestFirewall, gateway::Gateway};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
-use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::HashMap;
@@ -46,8 +46,8 @@ pub struct BundleTool {
     pub mutating: bool,
 }
 
-fn canonical<T: Serialize>(value: &T) -> Result<Vec<u8>, BundleError> {
-    let value = serde_json::to_value(value).map_err(|e| BundleError::Malformed(e.to_string()))?;
+pub fn canonical_payload(payload: &BundlePayload) -> Result<Vec<u8>, BundleError> {
+    let value = serde_json::to_value(payload).map_err(|e| BundleError::Malformed(e.to_string()))?;
     fn sort(value: &Value) -> Value {
         match value {
             Value::Object(map) => {
@@ -91,10 +91,24 @@ impl SignedBundle {
             .map_err(|_| BundleError::InvalidSignature)?;
         let signature =
             Signature::from_slice(&signature_bytes).map_err(|_| BundleError::InvalidSignature)?;
-        key.verify(&canonical(&self.payload)?, &signature)
+        key.verify(&canonical_payload(&self.payload)?, &signature)
             .map_err(|_| BundleError::InvalidSignature)?;
         Ok(self.payload.clone())
     }
+}
+
+pub fn sign_payload(
+    payload: BundlePayload,
+    key_id: String,
+    signing_key: &SigningKey,
+) -> Result<SignedBundle, BundleError> {
+    let signature = B64.encode(signing_key.sign(&canonical_payload(&payload)?).to_bytes());
+    Ok(SignedBundle {
+        key_id,
+        algorithm: "Ed25519".into(),
+        payload,
+        signature,
+    })
 }
 
 pub fn gateway_from_bundle(
@@ -128,12 +142,16 @@ mod tests {
             egress_domains: vec!["api.example".into()],
             tools: vec![BundleTool {
                 name: "read".into(),
-                manifest: serde_json::json!({"description":"safe"}),
+                manifest: serde_json::json!({"z":"safe","a":"reader"}),
                 argument_schema: serde_json::json!({"type":"object"}),
                 mutating: false,
             }],
         };
-        let signature = B64.encode(signing.sign(&canonical(&payload).unwrap()).to_bytes());
+        let signature = B64.encode(
+            signing
+                .sign(&canonical_payload(&payload).unwrap())
+                .to_bytes(),
+        );
         let bundle = SignedBundle {
             key_id: "release-2026".into(),
             algorithm: "Ed25519".into(),
@@ -168,5 +186,19 @@ mod tests {
             bundle.verify(&empty),
             Err(BundleError::UnknownKey(_))
         ));
+    }
+    #[test]
+    fn canonical_signature_survives_object_reordering() {
+        let (bundle, keys) = signed();
+        let mut reordered = bundle.clone();
+        reordered.payload.tools[0].manifest = serde_json::json!({"a":"reader","z":"safe"});
+        assert!(reordered.verify(&keys).is_ok());
+    }
+    #[test]
+    fn serialized_bundle_round_trips() {
+        let (bundle, keys) = signed();
+        let bytes = serde_json::to_vec(&bundle).unwrap();
+        let parsed = SignedBundle::parse(&bytes).unwrap();
+        assert!(parsed.verify(&keys).is_ok());
     }
 }

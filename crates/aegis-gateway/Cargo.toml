@@ -14,7 +14,8 @@ sandbox-ffi = []
 [dependencies]
 base64 = "0.22"
 blake3 = "1"
-ed25519-dalek = { version = "2", features = ["std"] }
+ed25519-dalek = { version = "2", features = ["rand_core", "std"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
 http = "1"
 jsonschema = "0.18"
 once_cell = "1"

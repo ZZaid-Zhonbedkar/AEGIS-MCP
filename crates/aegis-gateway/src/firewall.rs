@@ -81,7 +81,7 @@ impl ManifestFirewall {
         if hash_manifest(manifest) != policy.manifest_hash {
             return Err(FirewallError::ManifestMismatch(name.to_owned()));
         }
-        if jsonschema::is_valid(&policy.argument_schema, args) == false {
+        if !jsonschema::is_valid(&policy.argument_schema, args) {
             return Err(FirewallError::InvalidArguments);
         }
         if policy.mutating && (approval.is_none() || approval != expected_approval) {
