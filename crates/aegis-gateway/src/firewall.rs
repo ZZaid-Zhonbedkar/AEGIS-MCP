@@ -48,6 +48,11 @@ fn hash_manifest(manifest: &Value) -> String {
     format!("{:x}", h.finalize())
 }
 impl ManifestFirewall {
+    pub fn tool_names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.tools.keys().cloned().collect();
+        names.sort();
+        names
+    }
     pub fn pin_manifest(
         &mut self,
         name: impl Into<String>,

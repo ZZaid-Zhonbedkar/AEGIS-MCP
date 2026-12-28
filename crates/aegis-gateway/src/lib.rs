@@ -7,5 +7,6 @@ pub mod gateway;
 pub mod red_button;
 pub mod sandbox_ffi;
 pub mod scanner;
+pub mod transport;
 
 pub use gates::{IngressLimiter, Provenance, TaintLevel};

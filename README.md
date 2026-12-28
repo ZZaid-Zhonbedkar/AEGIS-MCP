@@ -8,6 +8,8 @@ Requirements: Rust stable, CMake 3.16+, a C++20 compiler, and Python 3.11+. Run 
 
 The Rust crate exposes the gateway primitives and an optional `sandbox-ffi` feature for linking the C++ static library. The default build uses a conservative path-validation fallback so unit tests remain portable. Linux deployments should provision cgroups v2 and seccomp profiles in the privileged launcher; the C ABI is in `sandbox/include/aegis_sandbox.h`.
 
+The `aegis-gatewayd` binary provides a bounded newline-delimited JSON-RPC transport on `127.0.0.1:8765` by default. Set `AEGIS_BIND` to change the address. Set `AEGIS_ADMIN_TOKEN` to enable the authenticated `/tmp/aegis-red-button.sock` control channel; send `TOKEN RED_BUTTON` to latch the emergency stop. The daemon starts with zero enabled tools so a controller must pin manifests before serving calls.
+
 ## Red Button
 
 `RedButton` latches on syscall violation, canary leak, manifest mismatch, or manual intervention. The deployment controller should connect SIGUSR2, `/tmp/aegis-red-button.sock`, and an authenticated admin endpoint to the same trigger, then revoke tokens/drop sockets, invoke the C++ controller, seal the history, and discard the overlay. The library intentionally does not expose an unauthenticated network admin listener.
