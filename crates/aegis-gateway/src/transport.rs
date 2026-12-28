@@ -226,6 +226,18 @@ impl GatewayRuntime {
             });
         }
     }
+    pub async fn serve_stdio(&self) -> io::Result<()> {
+        let stdin = tokio::io::stdin();
+        let mut stdout = tokio::io::stdout();
+        let mut lines = BufReader::new(stdin).lines();
+        while let Some(line) = lines.next_line().await? {
+            let response = self.handle_frame(&line).await;
+            stdout.write_all(response.as_bytes()).await?;
+            stdout.write_all(b"\n").await?;
+            stdout.flush().await?;
+        }
+        Ok(())
+    }
     async fn serve_stream(&self, stream: TcpStream) -> io::Result<()> {
         let (reader, mut writer) = stream.into_split();
         let mut lines = BufReader::new(reader).lines();

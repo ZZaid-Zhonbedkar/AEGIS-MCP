@@ -14,6 +14,9 @@ async fn main() -> io::Result<()> {
     let admin_token = env::var("AEGIS_ADMIN_TOKEN").ok();
     let gateway = load_gateway_from_environment()?;
     let runtime = GatewayRuntime::new(gateway, admin_token.clone());
+    if env::args().any(|arg| arg == "--stdio") {
+        return runtime.serve_stdio().await;
+    }
     let tcp = TcpListener::bind(&bind).await?;
     eprintln!("aegis-gatewayd listening on {bind}; no tools are enabled until manifests are pinned by the embedding controller");
     if let Some(token) = admin_token {

@@ -1,5 +1,7 @@
 # aegis-mcp
 
+![Aegis-MCP logo](assets/logo.png)
+
 Production-structured zero-trust AI security gateway components under the MIT license. Aegis composes seven fail-closed gates around MCP JSON-RPC: bounded ingress, provenance/taint, pinned-manifest firewall, CoW filesystem jail, default-deny egress, exploit scanning, and output/history sanitization.
 
 ## Build and verify
@@ -9,6 +11,8 @@ Requirements: Rust stable, CMake 3.16+, a C++20 compiler, and Python 3.11+. Run 
 The Rust crate exposes the gateway primitives and an optional `sandbox-ffi` feature for linking the C++ static library. The default build uses a conservative path-validation fallback so unit tests remain portable. Linux deployments should provision cgroups v2 and seccomp profiles in the privileged launcher; the C ABI is in `sandbox/include/aegis_sandbox.h`.
 
 The `aegis-gatewayd` binary provides a bounded newline-delimited JSON-RPC transport on `127.0.0.1:8765` by default. Set `AEGIS_BIND` to change the address. Set `AEGIS_ADMIN_TOKEN` to enable the authenticated `/tmp/aegis-red-button.sock` control channel; send `TOKEN RED_BUTTON` to latch the emergency stop. The daemon starts with zero enabled tools so a controller must pin manifests before serving calls.
+
+For MCP hosts that launch local servers, use `aegis-gatewayd --stdio`. It reads one JSON-RPC request per line from stdin and writes exactly one response per line to stdout; diagnostics go to stderr. See [examples/interop/README.md](examples/interop/README.md) for the client-neutral setup and request contract.
 
 Deployment controllers should use `config::SignedBundle`: it verifies an Ed25519 signature over a recursively canonicalized payload, checks the release key ID against a trusted keyring, rejects unsupported versions/algorithms, and constructs the gateway only after successful verification. A payload contains `version`, `egress_domains`, and explicit tool records with `manifest`, `argument_schema`, and `mutating` fields. Keep private signing keys outside the repository and rotate trusted release keys through an audited deployment mechanism.
 
