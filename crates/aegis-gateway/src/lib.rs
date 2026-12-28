@@ -3,9 +3,9 @@
 pub mod egress;
 pub mod firewall;
 pub mod gates;
+pub mod gateway;
 pub mod red_button;
 pub mod sandbox_ffi;
 pub mod scanner;
 
 pub use gates::{IngressLimiter, Provenance, TaintLevel};
-
