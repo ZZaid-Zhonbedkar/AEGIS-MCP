@@ -14,6 +14,8 @@ Deployment controllers should use `config::SignedBundle`: it verifies an Ed25519
 
 `aegis-gatewayd` loads a bundle at startup when `AEGIS_BUNDLE=/path/to/bundle.json` and `AEGIS_TRUSTED_PUBLIC_KEY=<base64-ed25519-key>` are set. Any malformed, unsigned, tampered, or empty-manifest bundle aborts startup.
 
+The runtime exposes a hash-chained `AuditLog` and atomic `GatewayMetrics` snapshot. Audit events record sequence, timestamp, actor identifier, decision, reason, and previous/event hashes; payloads, arguments, manifests, and secrets are intentionally excluded. Supervisors can export `AuditLog::jsonl()` and periodically require `verify_chain()` before accepting the stream.
+
 Release workflow: `cargo run --bin aegis-bundle -- keygen release.key release.pub`, `keyring-add keyring.json release-2026 release.pub`, `sign payload.json release.key release-2026 bundle.json`, then `verify bundle.json keyring.json`. Rotate with a new key ID and `keyring-revoke` only after all deployments have consumed the replacement key.
 
 ## Red Button

@@ -1,6 +1,7 @@
 //! Async transport boundary. The wire protocol is newline-delimited JSON-RPC
 //! so framing remains explicit and bounded before any request reaches a gate.
 use crate::{
+    audit::{AuditLog, GatewayMetrics},
     gates::{Provenance, TaintLevel},
     gateway::{Gateway, ToolCallRequest},
     red_button::{RedButton, Trigger},
@@ -20,6 +21,8 @@ pub type SharedGateway = Arc<Mutex<Gateway>>;
 pub struct GatewayRuntime {
     pub gateway: SharedGateway,
     pub red_button: RedButton,
+    pub audit: Arc<Mutex<AuditLog>>,
+    pub metrics: Arc<GatewayMetrics>,
     admin_token: Option<String>,
 }
 
@@ -29,11 +32,58 @@ impl GatewayRuntime {
         Self {
             gateway: Arc::new(Mutex::new(gateway)),
             red_button,
+            audit: Arc::new(Mutex::new(AuditLog::default())),
+            metrics: Arc::new(GatewayMetrics::default()),
             admin_token,
         }
     }
 
     pub async fn handle_frame(&self, frame: &str) -> String {
+        let parsed_for_audit: Option<Value> = serde_json::from_str(frame).ok();
+        let actor = parsed_for_audit
+            .as_ref()
+            .and_then(|value| value.get("params"))
+            .and_then(|params| params.get("actor_id"))
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let method = parsed_for_audit
+            .as_ref()
+            .and_then(|value| value.get("method"))
+            .and_then(Value::as_str)
+            .unwrap_or("malformed")
+            .to_owned();
+        let response = self.handle_frame_inner(frame).await;
+        let response_value: Option<Value> = serde_json::from_str(&response).ok();
+        let rejected = response_value
+            .as_ref()
+            .and_then(|value| value.get("error"))
+            .is_some();
+        let outcome = if rejected {
+            if method == "malformed" {
+                "malformed"
+            } else {
+                "rejected"
+            }
+        } else {
+            "accepted"
+        };
+        let emergency = self.red_button.is_tripped();
+        self.metrics.record(outcome, emergency && rejected);
+        self.audit.lock().await.append(
+            "mcp_request",
+            actor,
+            outcome,
+            response_value
+                .as_ref()
+                .and_then(|value| value.get("error"))
+                .and_then(|error| error.get("message"))
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        );
+        response
+    }
+
+    async fn handle_frame_inner(&self, frame: &str) -> String {
         if frame.len() > MAX_FRAME_BYTES {
             return error_response(Value::Null, -32000, "frame exceeds maximum size");
         }
@@ -258,5 +308,16 @@ mod tests {
     async fn handles_safe_call() {
         let response=runtime().handle_frame(r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read","manifest":{"description":"safe"},"arguments":{},"payload":"hello","workspace_path":"work/x"}}"#).await;
         assert!(response.contains("gates_passed"));
+    }
+    #[tokio::test]
+    async fn request_is_audited_without_payload_logging() {
+        let runtime = runtime();
+        let _ = runtime.handle_frame(r#"{"jsonrpc":"2.0","id":1,"method":"wat","params":{"actor_id":"alice","payload":"secret-value"}}"#).await;
+        let audit = runtime.audit.lock().await;
+        assert!(audit.verify_chain());
+        assert_eq!(audit.events().len(), 1);
+        assert_eq!(audit.events()[0].actor_id.as_deref(), Some("alice"));
+        assert!(!audit.jsonl().contains("secret-value"));
+        assert_eq!(runtime.metrics.snapshot().rejected, 1);
     }
 }
