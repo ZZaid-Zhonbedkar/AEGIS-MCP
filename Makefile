@@ -1,4 +1,4 @@
-.PHONY: build test lint audit demo clean
+.PHONY: build test lint audit package demo clean
 build:
 	cargo build
 	cmake -S sandbox -B build/sandbox -DCMAKE_BUILD_TYPE=Release
@@ -17,6 +17,8 @@ lint:
 audit:
 	cargo audit
 	python3 -m compileall -q sdk/python/aegis_sdk
+package:
+	SOURCE_DATE_EPOCH=$${SOURCE_DATE_EPOCH:-$$(git log -1 --format=%ct)} ./scripts/package-release.sh
 demo:
 	python3 -c "from aegis_sdk import load_policy, validate_policy; p=load_policy('policies/aegis-policy.yaml'); validate_policy(p); print('Aegis policy: fail-closed gates active')"
 clean:

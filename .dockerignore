@@ -1,0 +1,11 @@
+.git
+.github
+build
+target
+sdk/python/.venv
+__pycache__
+*.pyc
+*.pyo
+*.egg-info
+Dockerfile
+deny.toml

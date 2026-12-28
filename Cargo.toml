@@ -8,3 +8,10 @@ edition = "2021"
 license = "MIT"
 authors = ["Aegis-MCP Contributors"]
 
+[profile.release]
+codegen-units = 1
+debug = false
+lto = "thin"
+panic = "abort"
+strip = "symbols"
+
