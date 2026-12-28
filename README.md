@@ -1,0 +1,18 @@
+# aegis-mcp
+
+Production-structured zero-trust AI security gateway components under the MIT license. Aegis composes seven fail-closed gates around MCP JSON-RPC: bounded ingress, provenance/taint, pinned-manifest firewall, CoW filesystem jail, default-deny egress, exploit scanning, and output/history sanitization.
+
+## Build and verify
+
+Requirements: Rust stable, CMake 3.16+, a C++20 compiler, and Python 3.11+. Run `make build`, `make test`, or `make demo`.
+
+The Rust crate exposes the gateway primitives and an optional `sandbox-ffi` feature for linking the C++ static library. The default build uses a conservative path-validation fallback so unit tests remain portable. Linux deployments should provision cgroups v2 and seccomp profiles in the privileged launcher; the C ABI is in `sandbox/include/aegis_sandbox.h`.
+
+## Red Button
+
+`RedButton` latches on syscall violation, canary leak, manifest mismatch, or manual intervention. The deployment controller should connect SIGUSR2, `/tmp/aegis-red-button.sock`, and an authenticated admin endpoint to the same trigger, then revoke tokens/drop sockets, invoke the C++ controller, seal the history, and discard the overlay. The library intentionally does not expose an unauthenticated network admin listener.
+
+## Security model
+
+T0 is system policy, T1 verified user input, T2 RAG/web content, and T3 untrusted MCP content. T2/T3 provenance envelopes always lose instruction privilege. Manifests are hashed from canonical serialized JSON and checked for every call; mutating tools require an out-of-band HITL token. Review the policy file and pin tool manifests before production use.
+

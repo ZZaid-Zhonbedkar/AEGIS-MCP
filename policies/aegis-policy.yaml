@@ -1,0 +1,24 @@
+gates:
+  ingress: fail-closed
+  provenance: fail-closed
+  mcp_firewall: fail-closed
+  filesystem: fail-closed
+  egress: fail-closed
+  exploit_shield: fail-closed
+  sanitizer: fail-closed
+limits:
+  max_payload_bytes: 262144
+  context_window_tokens: 128000
+  max_recursive_tool_depth: 8
+  max_identical_retries: 3
+  workspace_write_bytes: 536870912
+  egress_bytes_per_session: 5242880
+egress:
+  default_deny: true
+  allowed_domains: []
+  dns_pinning: true
+red_button:
+  socket: /tmp/aegis-red-button.sock
+  signals: [SIGUSR2]
+  triggers: [SYSCALL_VIOLATION, CANARY_LEAK, MANIFEST_MISMATCH]
+

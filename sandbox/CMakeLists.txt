@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.16)
+project(aegis_sandbox LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+add_library(aegis_sandbox STATIC src/sandbox.cpp)
+target_include_directories(aegis_sandbox PUBLIC include)
+if(UNIX AND NOT APPLE)
+  target_compile_definitions(aegis_sandbox PRIVATE AEGIS_LINUX=1)
+endif()
+enable_testing()
+add_executable(sandbox_tests tests/sandbox_test.cpp)
+target_link_libraries(sandbox_tests PRIVATE aegis_sandbox)
+add_test(NAME sandbox_tests COMMAND sandbox_tests)
+
